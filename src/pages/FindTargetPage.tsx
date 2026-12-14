@@ -6,6 +6,7 @@ import { pickCandidatesForTest, useSimulationStore } from '../stores/simulationS
 import { useTestStore } from '../stores/testStore'
 import { buildRoundPlans } from '../features/testing/balancedScheduler'
 import { createExperimentRunSeed, createExperimentSnapshot } from '../features/testing/experimentSeed'
+import { resolvePoolSource } from '../features/testing/feedGenerator'
 import type { ExperimentSnapshot } from '../types'
 import { candidateById, generateFeed, type FeedOptions } from '../features/testing/feedGenerator'
 import { useCoverPool } from '../hooks/useCoverPool'
@@ -26,7 +27,7 @@ export function FindTargetPage() {
   const [elapsed, setElapsed] = useState(0)
   const startRef = useRef(0)
   const wrongRef = useRef(0)
-  const runInfoRef = useRef<{ snapshot: ExperimentSnapshot } | null>(null)
+  const runInfoRef = useRef<{ snapshot: ExperimentSnapshot; options: FeedOptions } | null>(null)
 
   const enabledCount = project.candidates.filter((c) => c.enabled).length
 
@@ -40,7 +41,7 @@ export function FindTargetPage() {
         sim.useRealPool && sim.competitionEnvironment !== 'competitors',
         sim.competitionEnvironment === 'minecraft' ? 'minecraft' : 'site',
       )
-  const options: FeedOptions = useMemo(
+  const pendingOptions: FeedOptions = useMemo(
     () => ({
       platform: sim.platform,
       mockCount: sim.mockCount,
@@ -49,9 +50,11 @@ export function FindTargetPage() {
       category: sim.competitionEnvironment,
       poolVideos: pool ?? undefined,
     }),
-    [sim.platform, sim.mockCount, sim.randomizeFeedOrder, sim.randomizeMetadata, pool],
+    [sim.platform, sim.mockCount, sim.randomizeFeedOrder, sim.randomizeMetadata, sim.competitionEnvironment, pool],
   )
 
+  // 封面池异步加载完成时，正在进行的测试仍使用开始时的素材。
+  const options = runInfoRef.current?.options ?? pendingOptions
   const plan = test.plans[test.roundIndex]
   const candidate = candidateById(project, plan?.candidateId ?? null)
   const feed = useMemo(
@@ -82,6 +85,7 @@ export function FindTargetPage() {
       ...ts,
       platform: sim.platform,
       competitionEnvironment: sim.competitionEnvironment,
+      useRealPool: sim.useRealPool,
       device: sim.device,
       theme: sim.theme,
       viewportPresetId: sim.viewportPresetId,
@@ -104,7 +108,13 @@ export function FindTargetPage() {
       rounds: ts.rounds,
       runSeed: run.runSeed,
     })
-    runInfoRef.current = { snapshot: createExperimentSnapshot(settingsLike, run) }
+    runInfoRef.current = {
+      options: pendingOptions,
+      snapshot: {
+        ...createExperimentSnapshot(settingsLike, run),
+        poolSource: resolvePoolSource(sim.competitionEnvironment, pendingOptions.poolVideos),
+      },
+    }
     wrongRef.current = 0
     test.startTest('find', plans)
   }

@@ -4,7 +4,7 @@ import { useAssetUrl } from '../../hooks/useAssetUrl'
 import { getThumbTransform } from '../../lib/crop'
 import { makePlaceholderThumb } from '../../mock/generators'
 import { useFrameScale } from '../DeviceViewport'
-import { countVisibleChars, countWrappedLines } from '../../lib/textMeasure'
+import { measureTitle } from '../../lib/textMeasure'
 
 // ---------------------------------------------------------------------------
 // Thumbnail + avatar primitives shared by all four platform feeds.
@@ -78,6 +78,7 @@ export interface InspectInfo {
   titleClamped: boolean
   visibleChars: number
   totalChars: number
+  hiddenText: string
   titleFontSize: number
 }
 
@@ -93,86 +94,39 @@ export function InspectProvider({ enabled, report, children }: { enabled: boolea
   return <InspectContext.Provider value={value}>{children}</InspectContext.Provider>
 }
 
-/**
- * Wraps ONE feed card (the candidate) and, on hover, measures the rendered
- * thumbnail + title DOM at device scale. Mock cards never get this wrapper,
- * so there is zero visual difference between candidate and distractors.
- */
 export function InspectProbe({ video, children, className }: { video: FeedVideo; children: ReactNode; className?: string }) {
   const { enabled, report } = useContext(InspectContext)
   const scale = useFrameScale()
   const ref = useRef<HTMLDivElement>(null)
-  const [hovered, setHovered] = useState(false)
 
-  if (!video.candidateId) {
-    return <div className={className}>{children}</div>
-  }
-
-  const measure = () => {
-    const root = ref.current
-    if (!root || scale <= 0) return
-    const thumb = root.querySelector<HTMLElement>('[data-inspect="thumb"]')
-    const title = root.querySelector<HTMLElement>('[data-inspect="title"]')
-    let displayedWidth = 0
-    let displayedHeight = 0
-    if (thumb) {
+  useEffect(() => {
+    const thumb = ref.current?.querySelector<HTMLElement>('[data-inspect="thumb"]')
+    const title = ref.current?.querySelector<HTMLElement>('[data-inspect="title"]')
+    if (!enabled || !thumb || !title || scale <= 0) return
+    const measure = () => {
       const rect = thumb.getBoundingClientRect()
-      displayedWidth = Math.round(rect.width / scale)
-      displayedHeight = Math.round(rect.height / scale)
+      const displayedWidth = Math.round(rect.width / scale)
+      report({
+        candidateId: video.candidateId ?? '',
+        title: video.title,
+        displayedWidth,
+        displayedHeight: Math.round(rect.height / scale),
+        sourceWidth: video.sourceWidth ?? null,
+        sourceHeight: video.sourceHeight ?? null,
+        imageScalePct: video.sourceWidth ? (displayedWidth / video.sourceWidth) * 100 : null,
+        ...measureTitle(title),
+      })
     }
-    let titleLines = 0
-    let titleClamped = false
-    let visibleChars = 0
-    let titleFontSize = 0
-    if (title) {
-      const cs = window.getComputedStyle(title)
-      titleFontSize = parseFloat(cs.fontSize) || 0
-      const width = title.clientWidth
-      const weight = Number(cs.fontWeight) || 500
-      const maxLines = Number(cs.getPropertyValue('-webkit-line-clamp')) || 2
-      const needed = countWrappedLines(video.title, width, titleFontSize, weight)
-      titleLines = Math.min(needed, maxLines)
-      titleClamped = needed > maxLines
-      visibleChars = countVisibleChars(video.title, width, titleFontSize, weight, maxLines)
+    const observer = new ResizeObserver(measure)
+    observer.observe(thumb)
+    observer.observe(title)
+    document.fonts.addEventListener('loadingdone', measure)
+    return () => {
+      observer.disconnect()
+      document.fonts.removeEventListener('loadingdone', measure)
+      report(null)
     }
-    report({
-      candidateId: video.candidateId ?? '',
-      title: video.title,
-      displayedWidth,
-      displayedHeight,
-      sourceWidth: video.sourceWidth ?? null,
-      sourceHeight: video.sourceHeight ?? null,
-      imageScalePct: video.sourceWidth ? (displayedWidth / video.sourceWidth) * 100 : null,
-      titleLines,
-      titleClamped,
-      visibleChars,
-      totalChars: video.title.length,
-      titleFontSize,
-    })
-  }
+  }, [enabled, report, scale, video.candidateId, video.title, video.sourceWidth, video.sourceHeight])
 
-  return (
-    <div
-      ref={ref}
-      className={className}
-      onMouseEnter={() => {
-        if (!enabled) return
-        setHovered(true)
-        measure()
-      }}
-      onTouchStart={() => {
-        // 触屏没有 hover: 点按候选卡即可查看真实显示尺寸, 点其他卡切换
-        if (!enabled) return
-        setHovered(true)
-        measure()
-      }}
-      onMouseLeave={() => {
-        setHovered(false)
-        report(null)
-      }}
-    >
-      {children}
-      {hovered && enabled ? <div className="pointer-events-none absolute inset-0 rounded-sm ring-1 ring-inset ring-sky-400/60" /> : null}
-    </div>
-  )
+  return <div ref={ref} className={className} data-candidate="">{children}</div>
 }

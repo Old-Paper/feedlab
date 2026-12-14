@@ -1,6 +1,6 @@
-import { Menu, Mic, Bell, Video, MoreVertical, Search, Home, Zap, Layers } from 'lucide-react'
+import { Menu, Mic, Bell, Video, MoreVertical, Search, Home, Clapperboard, Layers, CircleUserRound, History, ListVideo, Clock, ThumbsUp, Music, Gamepad2, Newspaper, Radio, Plus, Play } from 'lucide-react'
 import type { FeedProps } from '../../types'
-import { YOUTUBE_DESKTOP_PRESET as P, YT_THEMES } from '../presets'
+import { YOUTUBE_DESKTOP_PRESET as P, YT_THEMES, youtubeGrid } from '../presets'
 import { ThumbImage, FeedAvatar, InspectProbe } from '../../../components/feed/primitives'
 import { formatCount, formatDuration, formatPublishTime } from '../../../lib/format'
 import type { FeedVideo } from '../../../types'
@@ -21,25 +21,25 @@ function YouTubeLogo({ color }: { color: string }) {
 
 function HeaderIcon({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex h-10 w-10 items-center justify-center rounded-full" style={{ color: '#606060' }}>
+    <div className="flex h-10 w-10 items-center justify-center rounded-full">
       {children}
     </div>
   )
 }
 
-function YouTubeVideoCard({ video, t, clickable, onSelect }: { video: FeedVideo; t: (typeof YT_THEMES)['light']; clickable: boolean; onSelect?: (v: FeedVideo) => void }) {
+export function YouTubeVideoCard({ video, t, clickable, onSelect }: { video: FeedVideo; t: (typeof YT_THEMES)['light']; clickable: boolean; onSelect?: (v: FeedVideo) => void }) {
   const card = (
     <>
       <div className="relative overflow-hidden" data-inspect="thumb" style={{ borderRadius: P.thumbnailRadius, aspectRatio: '16 / 9', background: '#1a1a1a' }}>
         <ThumbImage video={video} env="youtube-desktop" className="h-full w-full object-cover" />
         <span
-          className="absolute bottom-1.5 right-1.5 rounded font-medium"
+          data-overlay="" className="absolute bottom-1.5 right-1.5 rounded font-medium"
           style={{ background: t.badgeBg, color: t.badgeText, fontSize: P.durationFontSize, padding: '1px 4px', lineHeight: '16px' }}
         >
           {formatDuration(video.durationSec)}
         </span>
       </div>
-      <div className="mt-3 flex gap-3">
+      <div className="mt-3 flex gap-2">
         <FeedAvatar name={video.avatarName} assetId={video.avatarAssetId} src={video.avatarSrc} size={P.avatarSize} />
         <div className="min-w-0 flex-1">
           <div
@@ -49,15 +49,14 @@ function YouTubeVideoCard({ video, t, clickable, onSelect }: { video: FeedVideo;
           >
             {video.title}
           </div>
-          <div className="mt-1 truncate" style={{ fontSize: P.metaFontSize, lineHeight: `${P.metaLineHeight}px`, color: t.textSecondary }}>
-            {video.channel}
-          </div>
-          <div style={{ fontSize: P.metaFontSize, lineHeight: `${P.metaLineHeight}px`, color: t.textSecondary }}>
-            {formatCount(video.views)}次观看 · {formatPublishTime(video.publishedHoursAgo)}
+          <div className="mt-0.5 flex items-center gap-2 whitespace-nowrap" style={{ fontSize: P.metaFontSize, lineHeight: `${P.metaLineHeight}px`, color: t.textSecondary }}>
+            <span className="truncate">{video.channel}</span>
+            <span className="flex shrink-0 items-center gap-0.5"><Play size={11} />{formatCount(video.views)}</span>
+            <span>{formatPublishTime(video.publishedHoursAgo)}</span>
           </div>
         </div>
-        <div className="shrink-0 pt-0.5 opacity-0 transition-opacity group-hover:opacity-70">
-          <MoreVertical size={18} color={t.textSecondary} />
+        <div className="shrink-0 pt-0.5">
+          <MoreVertical size={19} color={t.textPrimary} />
         </div>
       </div>
     </>
@@ -110,16 +109,14 @@ function MiniRailRow({ icon, label, active, t }: { icon: React.ReactNode; label:
 
 export function YouTubeDesktopFeed({ feed, theme, frameWidth, onSelectVideo }: FeedProps) {
   const t = YT_THEMES[theme]
-  const expanded = frameWidth >= P.sidebarAutoExpandMin
-  const sidebarW = expanded ? P.sidebarWidth : P.miniSidebarWidth
+  const { expanded, sidebarW, columns } = youtubeGrid(frameWidth)
   const clickable = !!onSelectVideo
-  const columns = Math.min(P.maxColumns, frameWidth >= 1760 ? 4 : frameWidth >= 1120 ? 3 : 2)
 
   return (
     <div className="relative h-full w-full" style={{ background: t.pageBg, color: t.textPrimary, fontFamily: P.font }}>
       {/* Header */}
       <header className="absolute inset-x-0 top-0 z-30 flex items-center px-4" style={{ height: P.headerHeight, background: t.headerBg }}>
-        <div className="flex items-center gap-3" style={{ width: sidebarW - 8 }}>
+        <div className="flex items-center gap-3" style={{ width: P.headerSideWidth }}>
           <Menu size={22} />
           <YouTubeLogo color={t.textPrimary} />
         </div>
@@ -141,10 +138,10 @@ export function YouTubeDesktopFeed({ feed, theme, frameWidth, onSelectVideo }: F
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <HeaderIcon>
-            <Video size={20} />
-          </HeaderIcon>
+        <div className="flex items-center justify-end gap-2" style={{ width: P.headerSideWidth }}>
+          <div className="flex h-10 items-center gap-1 rounded-full px-4 text-sm font-medium" style={{ background: t.surface }}>
+            <Plus size={20} /> 创建
+          </div>
           <HeaderIcon>
             <Bell size={20} />
           </HeaderIcon>
@@ -154,23 +151,23 @@ export function YouTubeDesktopFeed({ feed, theme, frameWidth, onSelectVideo }: F
 
       {/* Sidebar */}
       <aside
-        className="absolute bottom-0 left-0 z-20 overflow-y-auto"
+        className="feed-scroll absolute bottom-0 left-0 z-20 overflow-y-auto"
         style={{ top: P.headerHeight, width: sidebarW, background: t.sidebarBg, padding: expanded ? '8px' : '4px' }}
       >
         {expanded ? (
           <>
             <SidebarRow icon={<Home size={20} />} label="首页" active t={t} />
-            <SidebarRow icon={<Zap size={20} />} label="Shorts" t={t} />
+            <SidebarRow icon={<Clapperboard size={20} />} label="Shorts" t={t} />
             <SidebarRow icon={<Layers size={20} />} label="订阅内容" t={t} />
             <div className="mx-3 my-3 border-t" style={{ borderColor: t.border }} />
             <div className="px-3 py-1 text-base font-medium" style={{ color: t.textPrimary }}>
               你
             </div>
-            <SidebarRow label="历史记录" t={t} />
-            <SidebarRow label="播放列表" t={t} />
-            <SidebarRow label="你的视频" t={t} />
-            <SidebarRow label="稍后观看" t={t} />
-            <SidebarRow label="已赞的视频" t={t} />
+            <SidebarRow icon={<History size={20} />} label="历史记录" t={t} />
+            <SidebarRow icon={<ListVideo size={20} />} label="播放列表" t={t} />
+            <SidebarRow icon={<Video size={20} />} label="你的视频" t={t} />
+            <SidebarRow icon={<Clock size={20} />} label="稍后观看" t={t} />
+            <SidebarRow icon={<ThumbsUp size={20} />} label="已赞的视频" t={t} />
             <div className="mx-3 my-3 border-t" style={{ borderColor: t.border }} />
             <div className="px-3 py-1 text-base font-medium" style={{ color: t.textPrimary }}>
               订阅频道
@@ -187,22 +184,23 @@ export function YouTubeDesktopFeed({ feed, theme, frameWidth, onSelectVideo }: F
             <div className="px-3 py-1 text-base font-medium" style={{ color: t.textPrimary }}>
               探索
             </div>
-            <SidebarRow label="音乐" t={t} />
-            <SidebarRow label="游戏" t={t} />
-            <SidebarRow label="新闻" t={t} />
-            <SidebarRow label="直播" t={t} />
+            <SidebarRow icon={<Music size={20} />} label="音乐" t={t} />
+            <SidebarRow icon={<Gamepad2 size={20} />} label="游戏" t={t} />
+            <SidebarRow icon={<Newspaper size={20} />} label="新闻" t={t} />
+            <SidebarRow icon={<Radio size={20} />} label="直播" t={t} />
           </>
         ) : (
           <>
             <MiniRailRow icon={<Home size={22} />} label="首页" active t={t} />
-            <MiniRailRow icon={<Zap size={22} />} label="Shorts" t={t} />
+            <MiniRailRow icon={<Clapperboard size={22} />} label="Shorts" t={t} />
             <MiniRailRow icon={<Layers size={22} />} label="订阅" t={t} />
+            <MiniRailRow icon={<CircleUserRound size={22} />} label="我" t={t} />
           </>
         )}
       </aside>
 
       {/* Content */}
-      <main className="feed-scroll absolute bottom-0 overflow-y-auto" style={{ top: P.headerHeight, left: sidebarW, right: 0 }}>
+      <main className="feed-scroll absolute bottom-0 overflow-y-auto" style={{ top: P.headerHeight, left: sidebarW, right: P.scrollbar }}>
         <div
           className="sticky top-0 z-10 flex items-center gap-3 overflow-hidden"
           style={{ height: P.chipsHeight, background: t.pageBg, padding: `0 ${P.contentPaddingX}px` }}
@@ -225,7 +223,7 @@ export function YouTubeDesktopFeed({ feed, theme, frameWidth, onSelectVideo }: F
           className="grid"
           style={{
             padding: `24px ${P.contentPaddingX}px 40px`,
-            gridTemplateColumns: `repeat(${columns}, minmax(${P.minCardWidth}px, 1fr))`,
+            gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
             columnGap: P.gridGapX,
             rowGap: P.gridGapY,
           }}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { CompetitionEnvironment, MockVideo, Platform } from '../types'
 
 // 每日真实封面池 —— 由 GitHub Actions 每天定时运行 scripts/fetch-covers.mjs 生成一次,
@@ -28,6 +28,15 @@ let inflight: Promise<CoverPoolFile | null> | null = null
 
 async function loadCoverPoolFile(): Promise<CoverPoolFile | null> {
   if (cachedFile !== undefined) return cachedFile
+  const embedded = document.getElementById('feedlab-cover-pool')?.textContent
+  if (embedded) {
+    try {
+      cachedFile = JSON.parse(embedded) as CoverPoolFile
+      return cachedFile
+    } catch {
+      // Fall back to the hosted file if the standalone copy is incomplete.
+    }
+  }
   if (!inflight) {
     inflight = fetch(`${import.meta.env.BASE_URL}data/coverPool.json`)
       .then(async (res) => {
@@ -73,22 +82,21 @@ export function poolToMockVideos(platform: Platform, file: CoverPoolFile, catego
  * 生成器会自动回退到内置干扰视频库。
  */
 export function useCoverPool(platform: Platform, enabled: boolean, category: CompetitionEnvironment = 'site'): MockVideo[] | null {
-  const [pool, setPool] = useState<MockVideo[] | null>(null)
+  const [file, setFile] = useState<CoverPoolFile | null>(cachedFile ?? null)
 
   useEffect(() => {
-    if (!enabled) {
-      setPool(null)
-      return
-    }
+    if (!enabled || file) return
     let alive = true
     void loadCoverPoolFile().then((file) => {
       if (!alive) return
-      setPool(file ? poolToMockVideos(platform, file, category) : null)
+      setFile(file)
     })
     return () => {
       alive = false
     }
-  }, [platform, enabled, category])
+  }, [enabled, file])
 
-  return pool
+  // Derive the bucket synchronously so switching platforms never shows the previous feed.
+  return useMemo(() => enabled && file ? poolToMockVideos(platform, file, category) : null,
+    [enabled, file, platform, category])
 }

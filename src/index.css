@@ -84,3 +84,12 @@ input[type='number'] {
   -moz-appearance: textfield;
   appearance: textfield;
 }
+
+/* A phone feed scrolls without losing a column of pixels to desktop chrome. */
+.mobile-feed, .feed-scroll { scrollbar-width: none; }
+.mobile-feed::-webkit-scrollbar, .feed-scroll::-webkit-scrollbar { display: none; }
+[data-inspect="title"] { overflow-wrap: anywhere; }
+.show-overlays [data-overlay] {
+  box-shadow: inset 0 0 0 1.5px #fbbf24;
+  background-color: #f59e0b44 !important;
+}

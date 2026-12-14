@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyFilter, computeBlindMetrics, computeFindMetrics, NO_FILTER, summarizeExperimentSnapshots } from './metrics'
+import { visibleAreaRatio, historicalEnvironment, applyFilter, computeBlindMetrics, computeFindMetrics, NO_FILTER, summarizeExperimentSnapshots } from './metrics'
 import type { TestSession } from '../../types'
 
 let seq = 0
@@ -27,6 +27,46 @@ function makeSession(partial: Partial<TestSession>): TestSession {
     ...partial,
   }
 }
+
+describe('首屏封面露出', () => {
+  const frame = { top: 0, bottom: 100, left: 0, right: 100 }
+  it('按相交面积计算，缩放不影响比例', () => {
+    expect(visibleAreaRatio(frame, frame)).toBe(1)
+    expect(visibleAreaRatio({ ...frame, top: 50, bottom: 150 }, frame)).toBe(0.5)
+    expect(visibleAreaRatio({ ...frame, top: 110, bottom: 210 }, frame)).toBe(0)
+    expect(visibleAreaRatio({ ...frame, right: 0 }, frame)).toBeUndefined()
+  })
+  it('只保留首屏露出至少一半的盲测，未知数据不补值', () => {
+    const half = makeSession({initialVisibleRatio: 0.5})
+    const rows = [half, makeSession({}), makeSession({initialVisibleRatio: 0.49}),
+      makeSession({mode: 'find', initialVisibleRatio: 1})]
+    expect(applyFilter(rows, { ...NO_FILTER, firstScreenOnly: true })).toEqual([half])
+    expect(applyFilter(rows, NO_FILTER)).toHaveLength(4)
+  })
+})
+
+describe('历史竞争环境', () => {
+  const snap = {
+    competitionEnvironment: 'site', lockCompetitionEnvironment: false, useFixedSeed: false,
+    randomizeFeedOrder: true, randomizeMetadata: false, mockCount: 12, useRealPool: true,
+  } as const
+  const real = makeSession({ experimentSnapshot: { ...snap, poolSource: 'real' } })
+  const local = makeSession({ experimentSnapshot: { ...snap, poolSource: 'local' } })
+  const legacy = makeSession({ experimentSnapshot: snap })
+
+  it('回退到本地时以实际来源为准，旧版偏好不能证明来源', () => {
+    expect(historicalEnvironment(real)).toBe('全站 · 真实池')
+    expect(historicalEnvironment(local)).toBe('全站 · 本地池')
+    expect(historicalEnvironment(legacy)).toBe('全站 · 来源未记录')
+    expect(historicalEnvironment(makeSession({}))).toBe('未记录环境')
+  })
+
+  it('竞争环境与其他条件取交集，重置后恢复所有记录', () => {
+    const rows = [real, local, legacy, { ...real, mode: 'find' as const }]
+    expect(applyFilter(rows, { ...NO_FILTER, mode: 'blind', environment: historicalEnvironment(real) })).toEqual([real])
+    expect(applyFilter(rows, NO_FILTER)).toEqual(rows)
+  })
+})
 
 describe('computeBlindMetrics', () => {
   it('空数据返回空数组, 不会产生 NaN', () => {

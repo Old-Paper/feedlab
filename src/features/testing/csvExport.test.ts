@@ -10,6 +10,7 @@ const snapshot: ExperimentSnapshot = {
   randomizeMetadata: false,
   mockCount: 12,
   useRealPool: true,
+  poolSource: 'local',
   environmentSeed: 'run-1#environment',
   baseSeed: 'run-1',
   runSeed: 'run-1',
@@ -86,6 +87,12 @@ describe('sessionsToCsv', () => {
     expect(cells[13]).toBe('true')
     expect(cells[14]).toBe('true')
     expect(cells[15]).toBe('run-1#environment')
+    expect(cells.slice(16)).toEqual(['local', 'true', '12', 'unknown'])
+  })
+
+  it('首屏完全不可见时保留数值零', () => {
+    const csv = sessionsToCsv({ sessions: [makeSession({ initialVisibleRatio: 0 })], candidateName: () => 'A' })
+    expect(csv.split(',').at(-1)).toBe('0')
   })
 
   it('旧记录无快照时输出 unknown, 不使用当前项目设置补填', () => {
@@ -98,6 +105,7 @@ describe('sessionsToCsv', () => {
     expect(cells[13]).toBe('unknown')
     expect(cells[14]).toBe('unknown')
     expect(cells[15]).toBe('')
+    expect(cells.slice(16)).toEqual(['unknown', 'unknown', 'unknown', 'unknown'])
   })
 
   it('多条记录各行读取各自快照', () => {

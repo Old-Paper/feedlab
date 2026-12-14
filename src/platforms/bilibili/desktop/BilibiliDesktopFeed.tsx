@@ -1,50 +1,42 @@
-import { Search, Plus } from 'lucide-react'
+import { Search, Upload, Tv, Crown, Mail, Sparkles, Star, History, Lightbulb, Flame, BookOpen, Flag, Users, Radio, GraduationCap, Disc3 } from 'lucide-react'
 import type { FeedProps } from '../../types'
-import { BILIBILI_DESKTOP_PRESET as P, BILI_THEMES } from '../presets'
+import { BILIBILI_DESKTOP_PRESET as P, BILI_THEMES, biliGrid } from '../presets'
 import { ThumbImage, FeedAvatar, InspectProbe } from '../../../components/feed/primitives'
 import { formatCount, formatDuration, formatPublishTime } from '../../../lib/format'
 import type { FeedVideo } from '../../../types'
 
-// 结构与尺寸均按 bilibili.com 线上实测 (2026-09, 1920×1080):
-// header 64px;分类 pill 32px 圆角 6 bg #f6f7f8 字 14 #61666d;
-// 网格固定 309px 列 gap 20 居中;封面圆角 6;播放/弹幕/时长位于封面底部渐变条内;
-// 标题 15px/22 weight 400 clamp 2 padding-right 30;UP 行 13px/17 #9499a0 margin-top 4。
+const entries = [Crown, Mail, Sparkles, Star, History, Lightbulb]
+const channels = [BookOpen, Flag, Users, Radio, GraduationCap, Disc3]
 
-function BiliLogo({ t, inverted = false }: { t: (typeof BILI_THEMES)['light']; inverted?: boolean }) {
-  const color = inverted ? '#ffffff' : t.textPrimary
-  return (
-    <div className="flex items-center gap-1">
-      <svg width="30" height="26" viewBox="0 0 34 30">
-        <path d="M8 3 L13 8 M26 3 L21 8" stroke={inverted ? '#ffffff' : t.accent} strokeWidth="2.8" strokeLinecap="round" fill="none" />
-        <rect x="3" y="8" width="28" height="19" rx="5" fill="none" stroke={color} strokeWidth="2.6" />
-        <rect x="9.5" y="13.5" width="4" height="5.5" rx="1.8" fill={color} />
-        <rect x="20.5" y="13.5" width="4" height="5.5" rx="1.8" fill={color} />
-      </svg>
-      <span className="text-[20px] font-bold" style={{ color, letterSpacing: '-0.5px' }}>
-        bilibili
-      </span>
-    </div>
-  )
-}
-
+// Original autumn park illustration. Deterministic details keep the backdrop stable across rounds.
 function HeroBackdrop({ dark }: { dark: boolean }) {
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden">
-      <div
-        className="absolute inset-0"
-        style={{
-          background: dark
-            ? 'linear-gradient(120deg, #17233b 0%, #273351 46%, #392b4c 100%)'
-            : 'linear-gradient(120deg, #77c7ed 0%, #a3d8ef 46%, #d4c4e7 100%)',
-        }}
-      />
-      <svg className="absolute bottom-0 left-0 h-[112px] w-full" viewBox="0 0 1600 120" preserveAspectRatio="none">
-        <path d="M0 94C180 52 285 68 430 89s290 4 420-35c150-45 260 10 365 31 127 25 250 0 385-42v77H0z" fill={dark ? '#1c2436' : '#8cc8d6'} opacity=".9" />
-        <path d="M0 108c220-30 300-8 490-25 180-16 270-37 420-15 163 24 322 31 690-2v54H0z" fill={dark ? '#101725' : '#c6e5e8'} opacity=".9" />
-      </svg>
-      <div className="absolute left-[7%] top-[76px] h-10 w-40 rounded-full bg-white/15 blur-sm" />
-      <div className="absolute right-[11%] top-[52px] h-12 w-56 rounded-full bg-white/15 blur-sm" />
-    </div>
+    <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1600 180" preserveAspectRatio="xMidYMid slice" style={{ filter: dark ? 'brightness(.45)' : undefined }}>
+      <defs>
+        <linearGradient id="park-sky" x2="0" y2="1">
+          <stop stopColor="#697284" /><stop offset=".75" stopColor="#ffdc9a" /><stop offset="1" stopColor="#ffbd65" />
+        </linearGradient>
+        <linearGradient id="park-haze">
+          <stop stopColor="#23172d" stopOpacity=".42" /><stop offset=".54" stopColor="#fff6c7" stopOpacity=".48" />
+          <stop offset="1" stopColor="#511d20" stopOpacity=".22" />
+        </linearGradient>
+        <g id="park-tree">
+          <path fill="#573539" d="M-20 185L-8 134 -6 87 -51 24 -9 64 -13 -20 15 -20 6 46 55 5 9 66 11 128 23 185Z"/>
+          {Array.from({ length: 26 }, (_, i) => <ellipse key={i} cx={(i * 127 % 191) - 94} cy={i * 31 % 81 - 28}
+            rx={26 + i % 19} ry={14 + i % 13} fill={['#8b3a28','#ca5425','#ff9732','#ffbc34','#ec7024'][i % 5]} />)}
+        </g>
+      </defs>
+      <rect width="1600" height="180" fill="url(#park-sky)" />
+      <path fill="#826e69" d="M0 124Q460 65 870 134Q1200 70 1600 115V180H0Z"/>
+      <path fill="#d78638" d="M0 128Q570 146 1600 122V180H0Z" />
+      <path fill="#ffdb80" d="M640 180L840 133 915 133 1070 180Z" />
+      {Array.from({ length: 28 }, (_, i) => <use key={i} href="#park-tree" opacity=".52" transform={`translate(${i * 61} 55) scale(.48)`} />)}
+      {[24,196,324,516,699,987,1140,1290,1420,1555].map((x,i) =>
+        <use key={x} href="#park-tree" transform={`translate(${x} ${i % 3 * 11 - 20}) scale(${i % 2 ? -1 : 1} 1.16)`} />)}
+      <rect width="1600" height="180" fill="url(#park-haze)" />
+      {Array.from({length: 105}, (_, i) => <ellipse key={i} rx="5" ry="2" fill={i % 2 ? '#ffe087' : '#ff9a32'}
+        transform={`translate(${i * 257 % 1600} ${i * 71 % 180}) rotate(${i * 37})`} />)}
+    </svg>
   )
 }
 
@@ -52,7 +44,7 @@ function HeroBackdrop({ dark }: { dark: boolean }) {
 function CoverStats({ video, t }: { video: FeedVideo; t: (typeof BILI_THEMES)['light'] }) {
   return (
     <div
-      className="absolute inset-x-0 bottom-0 flex items-end justify-between"
+      data-overlay="" className="absolute inset-x-0 bottom-0 flex items-end justify-between"
       style={{
         padding: '16px 8px 6px',
         background: 'linear-gradient(to top, rgba(0,0,0,0.6), rgba(0,0,0,0))',
@@ -82,7 +74,7 @@ function CoverStats({ video, t }: { video: FeedVideo; t: (typeof BILI_THEMES)['l
   )
 }
 
-function BilibiliVideoCard({ video, t, clickable, onSelect }: { video: FeedVideo; t: (typeof BILI_THEMES)['light']; clickable: boolean; onSelect?: (v: FeedVideo) => void }) {
+export function BilibiliVideoCard({ video, t, clickable, onSelect }: { video: FeedVideo; t: (typeof BILI_THEMES)['light']; clickable: boolean; onSelect?: (v: FeedVideo) => void }) {
   const inner = (
     <div className="group" onClick={clickable ? () => onSelect?.(video) : undefined} style={{ cursor: clickable ? 'pointer' : undefined }}>
       <div className="relative overflow-hidden" data-inspect="thumb" style={{ borderRadius: P.thumbnailRadius, aspectRatio: '16 / 9', background: '#d8dadc' }}>
@@ -113,14 +105,14 @@ function BilibiliVideoCard({ video, t, clickable, onSelect }: { video: FeedVideo
           </span>
         </div>
         <div
-          className="flex items-center justify-between"
+          className="flex items-center"
           style={{ marginTop: P.metaMarginTop, fontSize: P.metaFontSize, lineHeight: `${P.metaLineHeight}px`, color: t.textSecondary }}
         >
           <span className="flex min-w-0 items-center gap-1.5">
-            <FeedAvatar name={video.avatarName} assetId={video.avatarAssetId} src={video.avatarSrc} size={20} />
+            <span className="shrink-0 rounded-sm border border-current px-0.5 text-[10px] font-bold leading-3">UP</span>
             <span className="truncate">{video.channel}</span>
           </span>
-          <span className="shrink-0 pl-2">{formatPublishTime(video.publishedHoursAgo)}</span>
+          <span className="shrink-0 pl-1">· {formatPublishTime(video.publishedHoursAgo)}</span>
         </div>
       </div>
     </div>
@@ -138,115 +130,60 @@ function BilibiliVideoCard({ video, t, clickable, onSelect }: { video: FeedVideo
 export function BilibiliDesktopFeed({ feed, theme, frameWidth, onSelectVideo }: FeedProps) {
   const t = BILI_THEMES[theme]
   const clickable = !!onSelectVideo
-  const owner = feed.find((video) => video.kind === 'candidate')
-  const columns = frameWidth >= 1720 ? 5 : frameWidth >= 1280 ? 4 : 3
-  const cardWidth = Math.min(P.cardWidth, Math.floor((frameWidth - 48 - (columns - 1) * P.gridGapX) / columns))
+  const { columns, contentWidth, heroHeight } = biliGrid(frameWidth)
+  const compact = frameWidth < P.wideHeader
+  const chipCount = Math.max(4, Math.min(P.chipsRow1.length, Math.floor((contentWidth - P.channelExtras) / P.chipSlot)))
 
   return (
-    <div className="relative h-full w-full" style={{ background: t.pageBg, fontFamily: P.font, color: t.textPrimary }}>
-      {/* B站首页横幅 + 顶部导航。横幅是桌面首页最重要的视觉锚点。 */}
-      <header className="absolute inset-x-0 top-0 z-30" style={{ height: P.heroHeight }}>
+    <main className="feed-scroll relative h-full w-full overflow-y-auto" style={{ background: t.pageBg, fontFamily: P.font, color: t.textPrimary }}>
+      <header className="relative overflow-hidden text-white" style={{ height: heroHeight }}>
         <HeroBackdrop dark={theme === 'dark'} />
-        <div className="relative z-10 flex items-center gap-5 px-6" style={{ height: P.headerHeight, color: '#ffffff' }}>
-          <BiliLogo t={t} inverted />
-          <nav className="hidden items-center gap-5 lg:flex">
-          {P.navLinks.map((link, i) => (
-            <span
-              key={link}
-              className="whitespace-nowrap"
-              style={{ fontSize: 14, fontWeight: i === 0 ? 600 : 400, color: '#ffffff', textShadow: '0 1px 3px rgba(0,0,0,.35)' }}
-            >
-              {link}
-            </span>
-          ))}
+        <div className="relative flex items-center gap-4 bg-gradient-to-b from-black/50 to-transparent px-6" style={{ height: P.headerHeight }}>
+          <nav className="flex items-center gap-3 whitespace-nowrap text-sm drop-shadow">
+            <Tv size={18} />
+            {P.navLinks.slice(0, compact ? 6 : undefined).map(link => <span key={link}>{link}</span>)}
           </nav>
-          <div className="flex flex-1 justify-center">
-            <div className="flex w-full overflow-hidden rounded-lg bg-white/95 shadow-lg" style={{ maxWidth: P.searchMaxWidth }}>
-              <div className="flex h-10 flex-1 items-center px-4">
-                <span style={{ fontSize: 14, color: '#61666d' }}>搜索你感兴趣的视频</span>
-              </div>
-              <button className="flex h-10 w-12 items-center justify-center" style={{ color: '#18191c' }}>
-                <Search size={18} />
-              </button>
-            </div>
+          <div className="mx-auto flex h-10 min-w-0 flex-1 items-center justify-between gap-2 rounded-lg bg-white/90 px-3 text-sm text-zinc-600" style={{ maxWidth: P.searchMaxWidth }}>
+            <span className="truncate">搜索你感兴趣的视频</span><Search size={18} />
           </div>
-          <div className="hidden items-center gap-4 xl:flex" style={{ fontSize: 13, color: '#ffffff', textShadow: '0 1px 3px rgba(0,0,0,.35)' }}>
-            {P.rightEntryLinks.map((l) => (
-              <span key={l}>{l}</span>
-            ))}
+          <FeedAvatar name="我" size={34} />
+          <div className="flex items-center gap-3 text-xs drop-shadow">
+            {P.rightEntryLinks.map((l,i) => {
+              const Icon = entries[i]
+              return <span key={l} className="flex flex-col items-center gap-1"><Icon size={19} />{!compact && l}</span>
+            })}
           </div>
-          <FeedAvatar name={owner?.avatarName ?? '我'} assetId={owner?.avatarAssetId} src={owner?.avatarSrc} size={34} />
-          <button className="flex h-9 shrink-0 items-center gap-1 rounded-lg px-4 text-[14px] font-medium" style={{ background: t.accent, color: t.accentText }}>
-            <Plus size={16} />
-            投稿
-          </button>
+          <span className="flex h-9 items-center gap-2 rounded-lg px-4 text-sm" style={{ background: t.accent }}>
+            <Upload size={16} /> 投稿
+          </span>
         </div>
-        <div className="absolute bottom-5 left-8 text-[28px] font-bold tracking-tight text-white drop-shadow-lg">哔哩哔哩 · 干杯~</div>
+        <div className="absolute bottom-4 text-5xl font-black tracking-tighter text-white drop-shadow-md" style={{ left: (frameWidth - contentWidth) / 2, transform: 'rotate(-6deg)' }}>bilibili</div>
       </header>
-
-      {/* 分类入口区: 左侧动态/热门图标 + 两行 pill + 右侧链接 */}
-      <div
-        className="absolute inset-x-0 z-20 flex items-center gap-6 px-8 py-4"
-        style={{ top: P.heroHeight, height: P.channelBarHeight, background: t.headerBg }}
-      >
-        <div className="hidden shrink-0 gap-4 md:flex">
-          {[
-            { label: '动态', color: '#f691a4', icon: 'M12 21s-7-4.6-9.5-9C.9 8.6 2.7 5 6 5c2 0 3.2 1 4 2.2h4C14.8 6 16 5 18 5c3.3 0 5.1 3.6 3.5 7-2.5 4.4-9.5 9-9.5 9z' },
-            { label: '热门', color: '#f25d5d', icon: 'M12 2c1 4-4 6-4 11a4 4 0 0 0 8 0c0-1.5-.5-2.5-.5-2.5S18 12 18 15a6 6 0 0 1-12 0c0-6 5-8 6-13z' },
-          ].map((e) => (
-            <div key={e.label} className="flex flex-col items-center gap-1">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full" style={{ background: e.color }}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="#ffffff">
-                  <path d={e.icon} />
-                </svg>
-              </div>
-              <span style={{ fontSize: 12, color: t.textPrimary }}>{e.label}</span>
-            </div>
-          ))}
+      <div className="mx-auto flex items-center gap-5" style={{ width: contentWidth, height: P.channelBarHeight }}>
+        {[Sparkles, Flame].map((Icon, i) => <div key={i} className="flex shrink-0 flex-col items-center gap-1 text-sm">
+          <span className={`flex h-10 w-10 items-center justify-center rounded-full text-white ${i ? 'bg-rose-500' : 'bg-orange-400'}`}><Icon size={23} /></span>
+          {i ? '热门' : '动态'}
+        </div>)}
+        <div className="grid min-w-0 flex-1" style={{ gridTemplateColumns: `repeat(${chipCount}, minmax(0, 1fr))`, gap: P.pillGap }}>
+          {[P.chipsRow1, P.chipsRow2].flatMap((row,i) => row.slice(0,chipCount).map((chip,j) =>
+            <span key={chip} className="truncate rounded-md text-center text-sm" style={{ lineHeight: `${P.pillHeight}px`, background: t.chipBg, color: t.navInactive }}>
+              {i && j === chipCount - 1 ? '更多 ﹀' : chip}
+            </span>))}
         </div>
-        <div className="min-w-0 flex-1 overflow-hidden">
-          {([P.chipsRow1, P.chipsRow2] as const).map((row, ri) => (
-            <div key={ri} className="grid overflow-hidden" style={{ gridAutoFlow: 'column', gap: P.pillGap, justifyContent: 'start', marginBottom: ri === 0 ? P.pillGap : 0 }}>
-              {row.map((chip) => (
-                <span
-                  key={chip}
-                  className="shrink-0 cursor-pointer text-center"
-                  style={{
-                    height: P.pillHeight,
-                    lineHeight: `${P.pillHeight}px`,
-                    borderRadius: 6,
-                    background: t.chipBg,
-                    color: t.navInactive,
-                    fontSize: 14,
-                    padding: '0 14px',
-                  }}
-                >
-                  {chip}
-                </span>
-              ))}
-            </div>
-          ))}
-        </div>
-        <div className="hidden shrink-0 flex-col gap-2 xl:flex" style={{ fontSize: 13, color: t.textSecondary }}>
-          {P.sideLinks.map((l) => (
-            <span key={l} className="flex items-center gap-1.5">
-              <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: t.accent }} />
-              {l}
-            </span>
-          ))}
+        <div className="grid shrink-0 grid-cols-3 gap-x-4 gap-y-4 border-l pl-5 text-sm" style={{ borderColor: t.border, color: t.navInactive }}>
+          {P.sideLinks.map((l, i) => {
+            const Icon = channels[i]
+            return <span key={l} className="flex items-center gap-1"><Icon size={17} color={t.textSecondary} />{l}</span>
+          })}
         </div>
       </div>
-
-      {/* 推荐网格: 1920px 为 5 列，常见笔记本宽度为 4 列。 */}
-      <main className="feed-scroll absolute inset-x-0 bottom-0 overflow-y-auto" style={{ top: P.heroHeight + P.channelBarHeight }}>
         <div
           className="mx-auto grid"
           style={{
-            width: columns * cardWidth + (columns - 1) * P.gridGapX,
+            width: contentWidth,
             maxWidth: P.contentMaxWidth,
-            paddingTop: 20,
             paddingBottom: 40,
-            gridTemplateColumns: `repeat(${columns}, ${cardWidth}px)`,
+            gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
             columnGap: P.gridGapX,
             rowGap: P.gridGapY,
           }}
@@ -255,7 +192,6 @@ export function BilibiliDesktopFeed({ feed, theme, frameWidth, onSelectVideo }: 
             <BilibiliVideoCard key={v.id} video={v} t={t} clickable={clickable} onSelect={onSelectVideo} />
           ))}
         </div>
-      </main>
-    </div>
+    </main>
   )
 }

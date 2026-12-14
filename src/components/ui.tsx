@@ -18,7 +18,7 @@ export function Button({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: 'sm' | 'md' }) {
   const base =
     'inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition-colors disabled:opacity-40 disabled:pointer-events-none select-none'
-  const sizes = size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8.5 px-3.5 text-[13px]'
+  const sizes = size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-[34px] px-3.5 text-[13px]'
   const variants: Record<ButtonVariant, string> = {
     default: 'bg-[#23252d] text-zinc-200 hover:bg-[#2c2f39] border border-[#31343f]',
     primary: 'bg-indigo-500 text-white hover:bg-indigo-400',

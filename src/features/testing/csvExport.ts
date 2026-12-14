@@ -21,6 +21,10 @@ const HEADER = [
   'lockCompetitionEnvironment',
   'useFixedSeed',
   'environmentSeed',
+  'poolSource',
+  'useRealPool',
+  'mockCount',
+  'initialVisibleRatio',
 ] as const
 
 function escapeCsv(value: string | number | boolean | null | undefined): string {
@@ -54,6 +58,10 @@ export function sessionsToCsv(input: {
       snap ? String(snap.lockCompetitionEnvironment) : 'unknown',
       snap ? String(snap.useFixedSeed) : 'unknown',
       snap?.environmentSeed ?? '',
+      snap?.poolSource ?? 'unknown',
+      snap?.useRealPool ?? 'unknown',
+      snap?.mockCount ?? 'unknown',
+      s.initialVisibleRatio ?? 'unknown',
     ]
     lines.push(row.map(escapeCsv).join(','))
   }

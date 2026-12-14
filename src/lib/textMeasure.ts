@@ -1,69 +1,47 @@
-// Greedy text-wrapping measurement used by Inspect Mode. It approximates how
-// browsers break CJK (anywhere) and latin text (word boundaries are treated
-// loosely, per-character) — close enough to judge legibility at small sizes.
-
-let sharedCtx: CanvasRenderingContext2D | null = null
-
-function getCtx(): CanvasRenderingContext2D | null {
-  if (sharedCtx) return sharedCtx
-  if (typeof document === 'undefined') return null
-  const canvas = document.createElement('canvas')
-  sharedCtx = canvas.getContext('2d')
-  return sharedCtx
+/** Keep emoji and combining characters intact when estimating the ellipsis boundary. */
+export function splitTitle(text: string) {
+  if (typeof Intl.Segmenter !== 'function') return Array.from(text)
+  return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), s => s.segment)
 }
 
-export function fontString(fontSize: number, fontWeight: number): string {
-  return `${fontWeight} ${fontSize}px Roboto, "PingFang SC", "Microsoft YaHei", sans-serif`
+export function fittingPrefix(chars: string[], fits: (s: string) => boolean) {
+  let low = 0
+  let high = chars.length
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2)
+    if (fits(chars.slice(0, mid).join('') + '…')) low = mid
+    else high = mid - 1
+  }
+  return low
 }
 
-export function countWrappedLines(
-  text: string,
-  widthPx: number,
-  fontSize: number,
-  fontWeight: number,
-): number {
-  const ctx = getCtx()
-  if (!ctx || widthPx <= 0 || text.length === 0) return 1
-  ctx.font = fontString(fontSize, fontWeight)
-  let lines = 1
-  let line = ''
-  for (const ch of text) {
-    const test = line + ch
-    if (ctx.measureText(test).width > widthPx && line.length > 0) {
-      lines += 1
-      line = ch
-    } else {
-      line = test
+// Use the actual browser font, word wrapping and padding. Only the exact ellipsis
+// position is estimated, since native line-clamp does not expose a text offset.
+export function measureTitle(title: HTMLElement) {
+  const cs = getComputedStyle(title)
+  const lineHeight = parseFloat(cs.lineHeight)
+  const chars = splitTitle(title.textContent ?? '')
+  const titleLines = Math.round(title.clientHeight / lineHeight)
+  const titleClamped = title.scrollHeight > title.clientHeight + 1
+  let visibleChars = chars.length
+  if (titleClamped) {
+    const copy = title.cloneNode(false) as HTMLElement
+    Object.assign(copy.style, {
+      position: 'absolute', visibility: 'hidden', pointerEvents: 'none',
+      top: '0', left: '0', display: 'block', width: cs.width, height: 'auto',
+      minHeight: '0', maxHeight: 'none', webkitLineClamp: 'unset',
+    })
+    title.after(copy)
+    try {
+      const limit = title.clientHeight
+      visibleChars = fittingPrefix(chars, text => {
+        copy.textContent = text
+        return copy.offsetHeight <= limit + 1
+      })
+    } finally {
+      copy.remove()
     }
   }
-  return lines
-}
-
-/** How many characters of `text` survive a maxLines clamp at the given width. */
-export function countVisibleChars(
-  text: string,
-  widthPx: number,
-  fontSize: number,
-  fontWeight: number,
-  maxLines: number,
-): number {
-  const ctx = getCtx()
-  if (!ctx || widthPx <= 0 || text.length === 0) return 0
-  ctx.font = fontString(fontSize, fontWeight)
-  let lines = 1
-  let line = ''
-  let visible = 0
-  for (const ch of text) {
-    const test = line + ch
-    if (ctx.measureText(test).width > widthPx && line.length > 0) {
-      lines += 1
-      if (lines > maxLines) break
-      line = ch
-      visible += 1
-    } else {
-      line = test
-      visible += 1
-    }
-  }
-  return Math.min(visible, text.length)
+  return { titleLines, titleClamped, visibleChars, totalChars: chars.length,
+    titleFontSize: parseFloat(cs.fontSize), hiddenText: chars.slice(visibleChars).join('') }
 }

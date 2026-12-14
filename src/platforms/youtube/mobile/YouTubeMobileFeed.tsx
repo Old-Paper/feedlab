@@ -1,4 +1,4 @@
-import { Bell, Cast, Home, Layers, MoreVertical, Plus, Search, User, Zap } from 'lucide-react'
+import { Bell, Cast, Home, Layers, MoreVertical, Plus, Search, User, Clapperboard, Compass } from 'lucide-react'
 import type { FeedProps } from '../../types'
 import { YT_THEMES, YOUTUBE_MOBILE_PRESETS, type YouTubeMobilePreset } from '../presets'
 import { ThumbImage, FeedAvatar, InspectProbe } from '../../../components/feed/primitives'
@@ -19,7 +19,7 @@ function YouTubeLogoCompact({ color }: { color: string }) {
   )
 }
 
-function MobileCard({ video, p, t, clickable, onSelect }: { video: FeedVideo; p: YouTubeMobilePreset; t: (typeof YT_THEMES)['light']; clickable: boolean; onSelect?: (v: FeedVideo) => void }) {
+export function MobileCard({ video, p, t, clickable, onSelect }: { video: FeedVideo; p: YouTubeMobilePreset; t: (typeof YT_THEMES)['light']; clickable: boolean; onSelect?: (v: FeedVideo) => void }) {
   const inner = (
     <div
       className={clickable ? 'cursor-pointer' : undefined}
@@ -38,7 +38,7 @@ function MobileCard({ video, p, t, clickable, onSelect }: { video: FeedVideo; p:
       >
         <ThumbImage video={video} env="youtube-mobile" className="h-full w-full object-cover" />
         <span
-          className="absolute bottom-1.5 right-1.5 rounded font-medium"
+          data-overlay="" className="absolute bottom-1.5 right-1.5 rounded font-medium"
           style={{ background: t.badgeBg, color: t.badgeText, fontSize: p.durationFontSize, padding: '1px 4px', lineHeight: '15px' }}
         >
           {formatDuration(video.durationSec)}
@@ -84,7 +84,7 @@ export function YouTubeMobileFeed({ feed, theme, onSelectVideo, ytMobileStyle = 
 
   return (
     <div className="relative h-full w-full" style={{ background: t.pageBg, fontFamily: p.font }}>
-      <div className="absolute inset-0 overflow-y-auto" style={{ paddingBottom: p.bottomNavHeight }}>
+      <div className="mobile-feed absolute inset-0 overflow-y-auto" style={{ paddingBottom: p.bottomNavHeight }}>
         {/* Header */}
         <header
           className="sticky top-0 z-30 flex items-center justify-between"
@@ -95,13 +95,14 @@ export function YouTubeMobileFeed({ feed, theme, onSelectVideo, ytMobileStyle = 
             <Cast size={21} color={t.textPrimary} />
             <Bell size={21} color={t.textPrimary} />
             <Search size={21} color={t.textPrimary} />
-            <div className="h-7 w-7 rounded-full" style={{ background: 'linear-gradient(135deg, #7c6cf0, #3fb0e8)' }} />
+
           </div>
         </header>
 
         {/* Chips */}
         {p.showChips ? (
           <div className="sticky z-20 flex gap-2 overflow-hidden" style={{ top: p.headerHeight, background: t.headerBg, padding: '6px 12px 8px' }}>
+            <span className="mr-1 flex shrink-0 items-center rounded-lg px-2" style={{ background: t.chipBg, color: t.textPrimary }}><Compass size={19} /></span>
             {CHIPS.map((chip, i) => (
               <span
                 key={chip}
@@ -128,13 +129,13 @@ export function YouTubeMobileFeed({ feed, theme, onSelectVideo, ytMobileStyle = 
 
       {/* Bottom navigation */}
       <nav
-        className="absolute inset-x-0 bottom-0 z-30 flex items-stretch justify-around border-t"
+        data-bottom-nav="" className="absolute inset-x-0 bottom-0 z-30 flex items-stretch justify-around border-t"
         style={{ height: p.bottomNavHeight, background: t.navBg, borderColor: t.border }}
       >
         {[
           { icon: <Home size={22} />, label: '首页', active: true },
-          { icon: <Zap size={22} />, label: 'Shorts' },
-          { icon: <Plus size={24} />, label: '' },
+          { icon: <Clapperboard size={22} />, label: 'Shorts' },
+          { icon: <span className="flex h-9 w-9 items-center justify-center rounded-full" style={{ background: t.surface }}><Plus size={24} /></span>, label: '' },
           { icon: <Layers size={22} />, label: '订阅内容' },
           { icon: <User size={22} />, label: '你' },
         ].map((item, i) => (

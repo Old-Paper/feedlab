@@ -2,6 +2,7 @@ import { HashRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation, useP
 import { BarChart3, Clapperboard, Eye, GitCompare, LayoutGrid, Menu, X, Monitor, Settings as SettingsIcon, Zap, FolderOpen } from 'lucide-react'
 import { clsx } from 'clsx'
 import { ProjectLayout } from './pages/ProjectLayout'
+import { CompareDevicesPage } from './pages/CompareDevicesPage'
 import { HomePage } from './pages/HomePage'
 import { QuickModePage } from './pages/QuickModePage'
 import { ProjectEditorPage } from './pages/editor/ProjectEditorPage'
@@ -65,7 +66,8 @@ function BrandMark() {
 function NavList({ projectId, includeSettings, onNavigate }: { projectId: string | null; includeSettings?: boolean; onNavigate?: () => void }) {
   return (
     <nav className="flex flex-col gap-0.5 px-2" onClick={onNavigate}>
-      <SidebarLink to="/quick" icon={<Zap size={15} />} label="快速测试" />
+      <SidebarLink to="/" end icon={<Zap size={15} />} label="快速测试" />
+      <SidebarLink to="/compare" icon={<LayoutGrid size={15} />} label="四端对照" />
       <SidebarLink to="/projects" icon={<FolderOpen size={15} />} label="项目列表" />
       {projectId ? (
         <>
@@ -157,7 +159,7 @@ function SidebarLink({ to, icon, label, end }: { to: string; icon?: React.ReactN
       className={({ isActive }) =>
         clsx(
           'flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors',
-          isActive ? 'bg-[#1c1e25] text-zinc-100' : 'text-zinc-500 hover:bg-[#16181e] hover:text-zinc-300',
+          isActive ? 'bg-[#1c1e25] text-zinc-100' : 'text-zinc-400 hover:bg-[#16181e] hover:text-zinc-300',
         )
       }
     >
@@ -186,6 +188,7 @@ export default function App() {
         <Route element={<AppShell />}>
           <Route path="/" element={<QuickModePage />} />
           <Route path="/quick" element={<Navigate to="/" replace />} />
+          <Route path="/compare" element={<CompareDevicesPage />} />
           <Route path="/projects" element={<HomePage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route

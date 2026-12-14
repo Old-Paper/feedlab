@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Eye, Info, X } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { LocateFixed } from 'lucide-react'
 import { useProjectStore } from '../stores/projectStore'
 import { useSimulationStore, resolvePreviewPosition } from '../stores/simulationStore'
 import { candidateById, derivePosition, generateFeed } from '../features/testing/feedGenerator'
@@ -10,53 +10,12 @@ import { InspectProvider, type InspectInfo } from '../components/feed/primitives
 import { TestSetupBar } from '../components/TestSetupBar'
 import { EmptyState } from '../components/ui'
 
-function InspectPanel({ info, onClose }: { info: InspectInfo | null; onClose: () => void }) {
-  if (!info) return null
-  return (
-    <div
-      className="absolute right-5 top-5 z-30 w-64 animate-fade-in rounded-lg border border-sky-500/40 p-3 text-xs shadow-xl backdrop-blur"
-      style={{ background: 'rgba(13, 17, 26, 0.95)' }}
-    >
-      <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-1.5 font-semibold text-sky-300">
-          <Info size={13} /> 真实显示尺寸
-        </div>
-        <button className="text-zinc-500 hover:text-zinc-200" onClick={onClose} aria-label="关闭">
-          <X size={14} />
-        </button>
-      </div>
-      <dl className="space-y-1.5 text-zinc-300">
-        <Row label="显示尺寸" value={`${info.displayedWidth} × ${info.displayedHeight} px`} />
-        <Row
-          label="原图尺寸"
-          value={info.sourceWidth ? `${info.sourceWidth} × ${info.sourceHeight} px` : '未设置封面'}
-        />
-        <Row label="缩放比例" value={info.imageScalePct ? `${info.imageScalePct.toFixed(1)}%` : '—'} />
-        <Row label="标题行数" value={`${info.titleLines} 行${info.titleClamped ? '(截断)' : ''}`} />
-        <Row label="可见字符" value={`${info.visibleChars} / ${info.totalChars}`} />
-        <Row label="标题字号" value={`${info.titleFontSize.toFixed(1)} px`} />
-      </dl>
-      <div className="mt-2 border-t border-[#23252e] pt-2 text-[11px] leading-relaxed text-zinc-500">
-        缩放比例过小或可见字符过少,说明设计在真实信息流里可能难以辨认。
-      </div>
-    </div>
-  )
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <dt className="text-zinc-500">{label}</dt>
-      <dd className="tabular-nums">{value}</dd>
-    </div>
-  )
-}
-
 export function SimulatorPage() {
   const project = useProjectStore((s) => s.project)!
   const sim = useSimulationStore()
   const [inspectInfo, setInspectInfo] = useState<InspectInfo | null>(null)
 
+  const stage = useRef<HTMLDivElement>(null)
   const candidate = candidateById(project, sim.candidateId)
   const totalSlots = sim.mockCount + (candidate ? 1 : 0)
   const position = resolvePreviewPosition(sim, totalSlots, sim.seed, derivePosition)
@@ -82,13 +41,13 @@ export function SimulatorPage() {
         seed: sim.seed,
         position,
       }),
-    [project, sim.platform, sim.mockCount, sim.randomizeFeedOrder, sim.randomizeMetadata, sim.seed, candidate, position, pool],
+    [project, sim.platform, sim.mockCount, sim.randomizeFeedOrder, sim.randomizeMetadata, sim.seed, candidate, position, pool, sim.competitionEnvironment],
   )
 
   return (
     <div className="flex h-full flex-col">
       <TestSetupBar project={project} sim={sim} patch={sim.patch} onShuffle={sim.shuffle} />
-      <div className="relative flex min-h-0 flex-1 flex-col p-4">
+      <div ref={stage} className="relative flex min-h-0 flex-1 flex-col p-2">
         {candidate ? (
           <>
             <DeviceViewport width={sim.viewportWidth} height={sim.viewportHeight} mobile={sim.device === 'mobile'}>
@@ -107,11 +66,25 @@ export function SimulatorPage() {
                 </div>
               </InspectProvider>
             </DeviceViewport>
-            {sim.inspectEnabled ? <InspectPanel info={inspectInfo} onClose={() => setInspectInfo(null)} /> : null}
-            <div className="pointer-events-none absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/60 px-3 py-1 text-[11px] text-zinc-400">
-              <Eye size={12} />
-              {candidate.name} · 位于第 {position + 1} / {feed.items.length} 位
-              {sim.randomizeMetadata ? '' : ' · 元数据固定'}
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-2 py-1 text-xs text-zinc-300">
+              <button className="flex items-center gap-1 rounded-md bg-indigo-400/10 px-3 py-2 text-indigo-200 hover:bg-indigo-400/20"
+                onClick={() => {
+                  const card = stage.current?.querySelector<HTMLElement>('[data-candidate]')
+                  card?.scrollIntoView({ block: 'center', inline: 'nearest' })
+                  card?.animate([{ outline: '3px solid #818cf8' }, { outline: '3px solid transparent' }], 1500)
+                }}>
+                <LocateFixed size={15} /> 定位我的视频 · 第 {feed.candidateIndex + 1} / {feed.items.length} 位
+              </button>
+              {sim.inspectEnabled && inspectInfo && (
+                <>
+                  <span>封面 {inspectInfo.displayedWidth} × {inspectInfo.displayedHeight} px</span>
+                  {inspectInfo.sourceWidth && <span>原图 {inspectInfo.sourceWidth} × {inspectInfo.sourceHeight} · 缩放 {inspectInfo.imageScalePct?.toFixed(1)}%</span>}
+                  <span>标题 {inspectInfo.titleFontSize} px · {inspectInfo.titleLines} 行 · 约 {inspectInfo.visibleChars}/{inspectInfo.totalChars} 字</span>
+                  {inspectInfo.titleClamped
+                    ? <span className="max-w-sm truncate text-amber-300" title={inspectInfo.hiddenText}>预计被截断「{inspectInfo.hiddenText}」</span>
+                    : <span className="text-emerald-300">标题完整</span>}
+                </>
+              )}
             </div>
           </>
         ) : (

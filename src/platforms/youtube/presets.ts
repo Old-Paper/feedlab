@@ -52,13 +52,15 @@ export const YT_THEMES: Record<ThemeMode, YouTubeThemePalette> = { light, dark }
 export interface YouTubeDesktopPreset {
   font: string
   headerHeight: number
+  headerSideWidth: number
   sidebarWidth: number
   miniSidebarWidth: number
   /** 实测 1366/1920/2560 侧栏均为展开 240px,更窄才收起 */
   sidebarAutoExpandMin: number
   chipsHeight: number
   contentPaddingX: number
-  /** 首页按可用内容宽度响应式切换 2/3/4 列。 */
+  scrollbar: number
+  /** 首页按可用内容宽度响应式切换列数。 */
   minCardWidth: number
   maxColumns: number
   gridGapX: number
@@ -79,11 +81,13 @@ export interface YouTubeDesktopPreset {
 export const YOUTUBE_DESKTOP_PRESET: YouTubeDesktopPreset = {
   font: YT_FONT,
   headerHeight: 56,
+  headerSideWidth: 208,
   sidebarWidth: 240,
   miniSidebarWidth: 72,
   sidebarAutoExpandMin: 1312,
   chipsHeight: 56,
   contentPaddingX: 24,
+  scrollbar: 15,
   minCardWidth: 300,
   maxColumns: 4,
   gridGapX: 16,
@@ -97,8 +101,8 @@ export const YOUTUBE_DESKTOP_PRESET: YouTubeDesktopPreset = {
   metaLineHeight: 20,
   avatarSize: 36,
   durationFontSize: 12,
-  searchMaxWidth: 640,
-  chips: ['全部', '音乐', '游戏', '直播', '编程', '动画', '新闻', '播客', '纪录片', '实况', 'Mixes', '最新上传', '新内容', '观看过的'],
+  searchMaxWidth: 656,
+  chips: ['全部', '音乐', '游戏', '合辑', '播客', '《我的世界》模组', '直播', '动画', '动作冒险游戏', '烹饪', '最近上传', '已观看', '发现新视频'],
 }
 
 export interface YouTubeMobilePreset {
@@ -169,4 +173,14 @@ export const YOUTUBE_MOBILE_PRESETS: Record<'standard' | 'experimental', YouTube
     thumbnailInset: 8,
     cardGap: 8,
   },
+}
+
+export function youtubeGrid(width: number) {
+  const p = YOUTUBE_DESKTOP_PRESET
+  const expanded = width >= p.sidebarAutoExpandMin
+  const sidebarW = expanded ? p.sidebarWidth : p.miniSidebarWidth
+  const usable = width - p.scrollbar - sidebarW - 2 * p.contentPaddingX
+  const columns = Math.min(p.maxColumns, width >= 2200 ? 4 : Math.max(1, Math.min(3,
+    Math.floor((usable + p.gridGapX) / (p.minCardWidth + p.gridGapX)))))
+  return { expanded, sidebarW, columns, cardWidth: (usable - (columns - 1) * p.gridGapX) / columns }
 }

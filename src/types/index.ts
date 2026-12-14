@@ -235,6 +235,8 @@ export interface ExperimentSnapshot {
   randomizeMetadata: boolean
   mockCount: number
   useRealPool?: boolean
+  /** 测试开始时实际采用的干扰池，旧版仅记录偏好。 */
+  poolSource?: 'real' | 'local' | 'competitors'
   /** 锁定竞争环境时, 本次运行共用的环境种子 */
   environmentSeed?: string
   /** 实验开始时配置的基础 Seed (useFixedSeed=true 时等于 runSeed) */
@@ -270,6 +272,8 @@ export interface TestSession {
   wrongClicks: number
   /** Configured exposure seconds (0 = unlimited). */
   exposureDuration: number
+  /** 盲测开始展示时封面在首屏的面积占比，0–1。未知时不填。 */
+  initialVisibleRatio?: number
   /** 实验环境快照; 旧版本记录没有此字段, 展示时按 unknown 处理。 */
   experimentSnapshot?: ExperimentSnapshot
 }

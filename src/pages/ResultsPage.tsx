@@ -6,7 +6,7 @@ import { applyFilter, computeBlindMetrics, computeFindMetrics, envLabel, NO_FILT
 import { formatCI, formatPercent, intervalsOverlap, sampleSizeHint, wilsonInterval } from '../features/testing/statistics'
 import { Button, Badge, ConfirmModal, EmptyState, Segmented, SectionCard, Checkbox } from '../components/ui'
 import { ExperimentSummaryCompact } from '../components/ExperimentSummary'
-import { formatEnvironmentDisplay, formatLockDisplay, summarizeExperimentSnapshots } from '../features/testing/metrics'
+import { historicalEnvironment, formatLockDisplay, summarizeExperimentSnapshots } from '../features/testing/metrics'
 import { PositionBiasCard } from '../components/PositionBiasCard'
 import { downloadCsv, sessionsToCsv } from '../features/testing/csvExport'
 import { formatDate, formatSeconds, truncate } from '../lib/format'
@@ -64,7 +64,10 @@ export function ResultsPage() {
   const filtered = useMemo(() => applyFilter(sessions, filter), [sessions, filter])
   // 历史环境信息来自每条 Session 自身的快照, 绝不读取当前 project.testSettings
   const experimentSummary = useMemo(() => summarizeExperimentSnapshots(filtered), [filtered])
-  const competitorCount = project.mockVideos.filter((m) => m.enabled).length
+  const environments = useMemo(() => [...new Set(sessions.map(historicalEnvironment))], [sessions])
+  const visibleEnvironments = useMemo(() => [...new Set(filtered.map(historicalEnvironment))], [filtered])
+  const hasFilter = filter.mode !== 'all' || filter.platform !== 'all' || !!filter.environment
+  const visibleSelected = new Set(filtered.filter(s => compareIds.has(s.candidateId)).map(s => s.candidateId))
   const distinctCandidates = useMemo(() => new Set(filtered.map((s) => s.candidateId)).size, [filtered])
   const platformText = useMemo(() => {
     const platforms = [...new Set(filtered.map((s) => s.platform))].map((p) => (p === 'youtube' ? 'YouTube' : 'Bilibili'))
@@ -125,7 +128,7 @@ export function ResultsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Segmented<TestMode | 'all'>
               value={filter.mode}
-              onChange={(v) => setFilter({ ...filter, mode: v })}
+              onChange={(v) => setFilter({ ...filter, mode: v, firstScreenOnly: v === 'blind' && filter.firstScreenOnly })}
               options={[
                 { value: 'all', label: '全部' },
                 { value: 'blind', label: '盲测' },
@@ -159,32 +162,60 @@ export function ResultsPage() {
               导出 CSV
             </Button>
             <Button size="sm" variant="subtle" onClick={() => setClearOpen(true)}>
-              <Trash2 size={13} /> 清空记录
+              <Trash2 size={13} /> 清空全部记录
             </Button>
           </div>
         </header>
 
+        {sessions.length > 0 && (
+          <div className="mb-4 flex flex-wrap items-center gap-3 text-xs text-zinc-400">
+            <label className="flex items-center gap-2">
+              竞争环境
+              <select
+                className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-zinc-100"
+                value={filter.environment ?? ''}
+                onChange={(e) => setFilter({ ...filter, environment: e.target.value })}
+              >
+                <option value="">全部竞争环境</option>
+                {environments.map(label => <option key={label}>{label}</option>)}
+              </select>
+            </label>
+            <Checkbox label="仅看首屏露出 ≥ 50% 的盲测" checked={!!filter.firstScreenOnly}
+              onChange={checked => setFilter({ ...filter, mode: checked ? 'blind' : 'all', firstScreenOnly: checked })} />
+            <span>匹配 {filtered.length} / {sessions.length} 条 · CSV 仅导出匹配记录</span>
+            {hasFilter && <Button size="sm" variant="subtle" onClick={() => setFilter(NO_FILTER)}>重置筛选</Button>}
+          </div>
+        )}
         {sessions.length === 0 ? (
           <EmptyState
             icon={<BarChart3 size={32} />}
             title="还没有测试数据"
             hint="去「盲测」或「找目标」页面完成至少一轮测试，这里会出现每个 Candidate 的表现指标。"
           />
+        ) : filtered.length === 0 ? (
+          <EmptyState icon={<BarChart3 size={32} />} title="没有匹配的测试记录" hint="试试其他平台、模式或竞争环境，或重置筛选查看全部记录。" />
         ) : (
           <div className="space-y-4">
+            {blindMetrics.length > 0 && (
+              <p className="text-xs leading-5 text-zinc-400">
+                盲测首屏 · {filtered.filter(s => s.mode === 'blind' && (s.initialVisibleRatio ?? 0) >= 0.5).length} 轮露出至少一半，
+                {filtered.filter(s => s.mode === 'blind' && s.initialVisibleRatio != null && s.initialVisibleRatio < 0.5).length} 轮不足一半，
+                {filtered.filter(s => s.mode === 'blind' && s.initialVisibleRatio == null).length} 轮未记录。仅按展示开始时的封面面积计算，无法判断是否看过。
+              </p>
+            )}
+            {visibleEnvironments.length > 1 && (
+              <p className="text-xs text-amber-300">当前汇总包含多种竞争环境。建议先筛选同一环境，再比较方案表现。</p>
+            )}
             <ExperimentSummaryCompact
               platformText={platformText}
-              environmentLabel={formatEnvironmentDisplay(
-                experimentSummary.competitionEnvironment,
-                competitorCount,
-              )}
+              environmentLabel={visibleEnvironments.length === 1 ? visibleEnvironments[0] : '混合竞争环境'}
               countText={`${distinctCandidates} 个方案 · ${filtered.length} 条记录`}
               lockText={formatLockDisplay(experimentSummary.lockCompetitionEnvironment)}
             />
             {experimentSummary.legacyCount > 0 ? (
               <div className="rounded-md border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-200/90">
                 {experimentSummary.snapshotCount > 0
-                  ? `包含 ${experimentSummary.legacyCount} 条未保存实验环境的旧记录，其竞争环境显示为 unknown。`
+                  ? `包含 ${experimentSummary.legacyCount} 条未保存实验环境的旧记录，可选择「未记录环境」单独查看。`
                   : '这些记录创建于实验环境快照功能上线之前，未保存当时的竞争环境配置。'}
               </div>
             ) : null}
@@ -290,7 +321,7 @@ export function ResultsPage() {
             <SectionCard
               title="Candidate 对比"
               hint="条形仅按当前观察值排序，不构成对「最佳封面」的判定"
-              right={<Badge>{compareIds.size} 已选</Badge>}
+              right={<Badge>{visibleSelected.size} 已选</Badge>}
             >
               {blindMetrics.length + findMetrics.length === 0 ? (
                 <div className="py-4 text-center text-xs text-zinc-600">当前筛选下没有数据</div>
@@ -313,7 +344,7 @@ export function ResultsPage() {
                         />
                       ))}
                   </div>
-                  {compareRows.length >= 2 ? (
+                  {visibleSelected.size >= 2 ? (
                     <div className="space-y-4">
                       {firstChoiceCompareNote ? (
                         <div className="rounded-md border border-sky-500/25 bg-sky-500/10 px-3 py-2 text-xs leading-relaxed text-sky-200/90">
@@ -413,6 +444,7 @@ export function ResultsPage() {
                       <th className="py-1.5 pr-3 font-medium">环境</th>
                       <th className="py-1.5 pr-3 font-medium">Candidate</th>
                       <th className="py-1.5 pr-3 font-medium">位置</th>
+                      <th className="py-1.5 pr-3 font-medium">首屏露出</th>
                       <th className="py-1.5 pr-3 font-medium">用时</th>
                       <th className="py-1.5 pr-3 font-medium">错点</th>
                       <th className="py-1.5 font-medium">结果</th>
@@ -423,9 +455,10 @@ export function ResultsPage() {
                       <tr key={s.id} className="border-t border-[#1c1e25]">
                         <td className="py-1.5 pr-3 tabular-nums text-zinc-500">{formatDate(s.finishedAt)}</td>
                         <td className="py-1.5 pr-3">{s.mode === 'blind' ? '盲测' : '找目标'}</td>
-                        <td className="py-1.5 pr-3">{envLabel(s)}</td>
+                        <td className="py-1.5 pr-3">{envLabel(s)} · {historicalEnvironment(s)}</td>
                         <td className="max-w-52 truncate py-1.5 pr-3">{candidateName(s.candidateId)}</td>
                         <td className="py-1.5 pr-3 tabular-nums">#{s.candidatePosition}</td>
+                        <td className="py-1.5 pr-3 tabular-nums">{pct(s.initialVisibleRatio ?? null)}</td>
                         <td className="py-1.5 pr-3 tabular-nums">{s.reactionTime != null ? formatSeconds(s.reactionTime) : '—'}</td>
                         <td className="py-1.5 pr-3 tabular-nums">{s.wrongClicks}</td>
                         <td className="py-1.5">
@@ -447,7 +480,11 @@ export function ResultsPage() {
         message={`删除项目「${project.name}」的全部 ${sessions.length} 条测试记录？Candidate 与封面不受影响，但指标无法恢复。`}
         confirmText="清空"
         onConfirm={() => {
-          void sessionRepository.deleteByProject(project.id).then(reload)
+          void sessionRepository.deleteByProject(project.id).then(() => {
+            setFilter(NO_FILTER)
+            setCompareIds(new Set())
+            return reload()
+          })
         }}
         onClose={() => setClearOpen(false)}
       />

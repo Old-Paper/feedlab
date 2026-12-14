@@ -1,7 +1,19 @@
 import type { CompetitionEnvironment, Device, Platform, TestMode, TestSession } from '../../types'
 import { average, median } from '../../lib/format'
 
+export function historicalEnvironment(s: TestSession): string {
+  const snap = s.experimentSnapshot
+  if (!snap) return '未记录环境'
+  if (snap.competitionEnvironment === 'competitors') return '我的竞品库'
+  const category = snap.competitionEnvironment === 'minecraft' ? 'Minecraft' : '全站'
+  const source = snap.poolSource === 'real' ? '真实池'
+    : snap.poolSource === 'local' ? '本地池' : '来源未记录'
+  return category + ' · ' + source
+}
+
 export interface SessionFilter {
+  environment?: string
+  firstScreenOnly?: boolean
   platform: Platform | 'all'
   device: Device | 'all'
   mode: TestMode | 'all'
@@ -14,8 +26,20 @@ export function applyFilter(sessions: TestSession[], filter: SessionFilter): Tes
     (s) =>
       (filter.platform === 'all' || s.platform === filter.platform) &&
       (filter.device === 'all' || s.device === filter.device) &&
-      (filter.mode === 'all' || s.mode === filter.mode),
+      (filter.mode === 'all' || s.mode === filter.mode) &&
+      (!filter.firstScreenOnly || (s.mode === 'blind' && (s.initialVisibleRatio ?? 0) >= 0.5)) &&
+      (!filter.environment || historicalEnvironment(s) === filter.environment),
   )
+}
+
+type Bounds = Pick<DOMRect, 'top' | 'bottom' | 'left' | 'right'>
+
+export function visibleAreaRatio(card: Bounds, frame: Bounds): number | undefined {
+  const area = (card.bottom - card.top) * (card.right - card.left)
+  if (area <= 0) return undefined
+  const width = Math.max(0, Math.min(frame.right, card.right) - Math.max(frame.left, card.left))
+  const height = Math.max(0, Math.min(frame.bottom, card.bottom) - Math.max(frame.top, card.top))
+  return width * height / area
 }
 
 export function envLabel(s: TestSession): string {

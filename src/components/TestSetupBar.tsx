@@ -215,7 +215,7 @@ export function TestSetupBar({
         <Checkbox
           label={
             <span className="flex items-center gap-1">
-              <Eye size={13} /> Inspect
+              <Eye size={13} /> 检查封面与标题
             </span>
           }
           checked={sim.inspectEnabled}

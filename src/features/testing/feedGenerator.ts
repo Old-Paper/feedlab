@@ -38,6 +38,11 @@ export interface FeedRequest {
   position?: number | null
 }
 
+export function resolvePoolSource(category: CompetitionEnvironment, videos?: MockVideo[]) {
+  if (category === 'competitors') return 'competitors'
+  return videos && videos.length >= 4 ? 'real' : 'local'
+}
+
 export function collectMockPool(
   project: Project,
   poolVideos: MockVideo[] | undefined,
@@ -45,10 +50,11 @@ export function collectMockPool(
   platform: Platform = 'youtube',
 ): MockVideo[] {
   // 我的竞品库: 干扰视频完全来自用户自己导入的竞品(启用且平台匹配)
-  if (category === 'competitors') {
+  const source = resolvePoolSource(category, poolVideos)
+  if (source === 'competitors') {
     return project.mockVideos.filter((m) => m.enabled && (!m.platform || m.platform === platform))
   }
-  if (poolVideos && poolVideos.length >= 4) return poolVideos
+  if (poolVideos && source === 'real') return poolVideos
   if (category === 'minecraft') return BUILTIN_MC_MOCK_VIDEOS
   const disabled = new Set(project.disabledBuiltinMockIds)
   const builtin = BUILTIN_MOCK_VIDEOS.filter((m) => !disabled.has(m.id))

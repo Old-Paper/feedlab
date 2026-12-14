@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Eye, Play, Square, Timer } from 'lucide-react'
 import { useProjectStore } from '../stores/projectStore'
@@ -6,6 +6,7 @@ import { pickCandidatesForTest, useSimulationStore } from '../stores/simulationS
 import { useTestStore } from '../stores/testStore'
 import { buildRoundPlans } from '../features/testing/balancedScheduler'
 import { createExperimentRunSeed, createExperimentSnapshot } from '../features/testing/experimentSeed'
+import { resolvePoolSource } from '../features/testing/feedGenerator'
 import type { ExperimentSnapshot } from '../types'
 import { candidateById, generateFeed, type FeedOptions } from '../features/testing/feedGenerator'
 import { useCoverPool } from '../hooks/useCoverPool'
@@ -13,7 +14,7 @@ import { DeviceViewport } from '../components/DeviceViewport'
 import { FeedRenderer } from '../platforms'
 import { CountdownOverlay } from '../components/Countdown'
 import { ExperimentSummary } from '../components/ExperimentSummary'
-import { formatEnvironmentDisplay, formatLockDisplay } from '../features/testing/metrics'
+import { visibleAreaRatio, formatEnvironmentDisplay, formatLockDisplay } from '../features/testing/metrics'
 import { Button } from '../components/ui'
 import { toast } from '../stores/toastStore'
 import { formatSeconds } from '../lib/format'
@@ -28,7 +29,20 @@ export function BlindTestPage() {
   const test = useTestStore()
   const [remaining, setRemaining] = useState(0)
   const questionStartRef = useRef(0)
-  const runInfoRef = useRef<{ snapshot: ExperimentSnapshot } | null>(null)
+  const runInfoRef = useRef<{ snapshot: ExperimentSnapshot; options: FeedOptions } | null>(null)
+
+  const screen = useRef<HTMLDivElement>(null)
+  const initialVisibleRatio = useRef<number>()
+  useLayoutEffect(() => {
+    if (test.phase !== 'exposure') return
+    const root = screen.current
+    const thumb = root?.querySelector('[data-candidate] [data-inspect="thumb"]')
+    const frame = root?.getBoundingClientRect()
+    const nav = root?.querySelector('[data-bottom-nav]')?.getBoundingClientRect()
+    initialVisibleRatio.current = thumb && frame ? visibleAreaRatio(thumb.getBoundingClientRect(), {
+      top: frame.top, left: frame.left, right: frame.right, bottom: nav?.top ?? frame.bottom,
+    }) : undefined
+  }, [test.phase, test.roundIndex])
 
   const enabledCount = project.candidates.filter((c) => c.enabled).length
 
@@ -37,7 +51,7 @@ export function BlindTestPage() {
         sim.useRealPool && sim.competitionEnvironment !== 'competitors',
         sim.competitionEnvironment === 'minecraft' ? 'minecraft' : 'site',
       )
-  const options: FeedOptions = useMemo(
+  const pendingOptions: FeedOptions = useMemo(
     () => ({
       platform: sim.platform,
       mockCount: sim.mockCount,
@@ -46,9 +60,11 @@ export function BlindTestPage() {
       category: sim.competitionEnvironment,
       poolVideos: pool ?? undefined,
     }),
-    [sim.platform, sim.mockCount, sim.randomizeFeedOrder, sim.randomizeMetadata, pool],
+    [sim.platform, sim.mockCount, sim.randomizeFeedOrder, sim.randomizeMetadata, sim.competitionEnvironment, pool],
   )
 
+  // 封面池异步加载完成时，正在进行的测试仍使用开始时的素材。
+  const options = runInfoRef.current?.options ?? pendingOptions
   const plan = test.plans[test.roundIndex]
   const candidate = candidateById(project, plan?.candidateId ?? null)
   const feed = useMemo(
@@ -81,6 +97,7 @@ export function BlindTestPage() {
       reactionTime: Math.round(reactionTime),
       wrongClicks,
       exposureDuration: project.testSettings.blindDuration,
+      initialVisibleRatio: initialVisibleRatio.current,
       experimentSnapshot: runInfoRef.current?.snapshot,
     }
   }
@@ -101,6 +118,7 @@ export function BlindTestPage() {
       ...ts,
       platform: sim.platform,
       competitionEnvironment: sim.competitionEnvironment,
+      useRealPool: sim.useRealPool,
       device: sim.device,
       theme: sim.theme,
       viewportPresetId: sim.viewportPresetId,
@@ -124,7 +142,13 @@ export function BlindTestPage() {
       rounds: ts.rounds,
       runSeed: run.runSeed,
     })
-    runInfoRef.current = { snapshot: createExperimentSnapshot(settingsLike, run) }
+    runInfoRef.current = {
+      options: pendingOptions,
+      snapshot: {
+        ...createExperimentSnapshot(settingsLike, run),
+        poolSource: resolvePoolSource(sim.competitionEnvironment, pendingOptions.poolVideos),
+      },
+    }
     test.startTest('blind', plans)
   }
 
@@ -232,7 +256,7 @@ export function BlindTestPage() {
     feed && test.phase !== 'finished' ? (
       <div className="relative flex min-h-0 flex-1 flex-col p-4">
         <DeviceViewport width={sim.viewportWidth} height={sim.viewportHeight} mobile={sim.device === 'mobile'}>
-          <div className="h-full" key={`${feed.seed}-${test.phase}`}>
+          <div ref={screen} className="h-full" key={`${feed.seed}-${test.roundIndex}-${test.phase === 'countdown'}`}>
             <FeedRenderer
               platform={sim.platform}
               device={sim.device}

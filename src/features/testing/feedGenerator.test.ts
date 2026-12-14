@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { derivePosition, generateFeed } from './feedGenerator'
+import { derivePosition, generateFeed, resolvePoolSource } from './feedGenerator'
 import type { Candidate, ChannelProfile, MockVideo, Platform, Project, TestSettings } from '../../types'
+
+it('真实池至少需要四条视频，竞品库始终优先', () => {
+  const pool = Array<MockVideo>(4)
+  expect(resolvePoolSource('site')).toBe('local')
+  expect(resolvePoolSource('minecraft', pool.slice(1))).toBe('local')
+  expect(resolvePoolSource('minecraft', pool)).toBe('real')
+  expect(resolvePoolSource('competitors', pool)).toBe('competitors')
+})
 
 function makeThumbnail(id: string, name: string): Project['thumbnails'][number] {
   return {

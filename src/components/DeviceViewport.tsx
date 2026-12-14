@@ -49,9 +49,10 @@ export function DeviceViewport({
   const [fallbackFullscreen, setFallbackFullscreen] = useState(false)
   const fullscreen = nativeFullscreen || fallbackFullscreen
   const pad = mobile ? 8 : 4
+  const captionHeight = fullscreen ? 0 : 23
   const fitScale =
     avail.width > 0 && avail.height > 0
-      ? Math.min((avail.width - pad * 2) / width, (avail.height - pad * 2) / height)
+      ? Math.min((avail.width - pad * 2) / width, Math.max(1, avail.height - pad * 2 - captionHeight) / height)
       : 0.2
   const scale = fullscreen ? fitScale : Math.min(1, fitScale)
 
@@ -102,7 +103,7 @@ export function DeviceViewport({
     >
       <button
         type="button"
-        className="absolute right-3 top-3 z-[60] flex h-9 items-center gap-2 rounded-lg border border-white/15 bg-black/75 px-3 text-xs font-medium text-white shadow-lg backdrop-blur transition hover:bg-black/90 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+        className="absolute bottom-0 right-1 z-[60] flex h-6 items-center gap-1 rounded-md bg-black/80 px-2 text-xs font-medium text-white transition hover:bg-black focus:outline-none focus:ring-2 focus:ring-indigo-400"
         onClick={(event) => {
           event.stopPropagation()
           void toggleFullscreen()
@@ -131,7 +132,7 @@ export function DeviceViewport({
           </div>
         </div>
         {!fullscreen ? (
-          <div className="text-[11px] tabular-nums text-zinc-600">
+          <div className="text-[11px] tabular-nums text-zinc-400">
             {width} × {height} · 显示 {Math.round(scale * 100)}%
           </div>
         ) : null}
